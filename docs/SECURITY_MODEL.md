@@ -74,20 +74,22 @@ sequenceDiagram
     API-->>FE: JSON response
     FE->>FE: Store tokens in localStorage
     FE->>API: Protected request with Bearer access token
-    API->>JWT: Verify signature, expiry, token type
-    JWT-->>API: Claims
-    API->>DB: Load current user by userId
-    DB-->>API: User or not found
-    API-->>FE: Authorized response or error
-    opt Request returns HTTP 401 (for example, missing bearer token)
+    alt Access JWT is valid
+        API->>JWT: Verify signature, expiry, token type
+        JWT-->>API: Claims
+        API->>DB: Load current user by userId
+        DB-->>API: User or not found
+        API-->>FE: Authorized response
+    else Bearer token is missing
+        API-->>FE: HTTP 401 Unauthorized
         FE->>API: POST /auth/refresh with refresh token
         API->>JWT: Verify refresh token and type
         API-->>FE: New access token or error
         FE->>API: Retry original request once
-    end
-    opt Access JWT is expired or invalid
-        API-->>FE: HTTP 400 Invalid token
-        Note over FE: Current interceptor does not refresh on 400; tokens remain stored
+    else Access JWT is expired or invalid
+        API->>JWT: Verify signature, expiry, token type
+        JWT-->>API: BadRequestException
+        API-->>FE: HTTP 400 Invalid token; client does not refresh
     end
 ```
 
