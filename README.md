@@ -299,6 +299,18 @@ npm run db:migrate:reset
 
 Concurrency and distributed patterns used in the project are described with sequence diagrams in [Concurrency patterns](docs/CONCURRENCY_PATTERNS.md).
 
+The data architecture, ERD, entity descriptions, data classification, and lifecycle are documented in [Data Model](docs/DATA_MODEL.md).
+
+Failure handling, component interactions, RMA scenarios, recovery strategies, and availability objectives are documented in [Resiliency Model](docs/RESILIENCY_MODEL.md).
+
+Security flows, STRIDE threats, control assessment, and mitigations are documented in [Security Model](docs/SECURITY_MODEL.md).
+
+Infrastructure, deployment environments, CI/CD, configuration, and scaling are documented in [Deployment Model](docs/DEPLOYMENT_MODEL.md).
+
+Functional metrics, event definitions, funnels, and analytics processing are documented in [Analytics Model](docs/ANALYTICS_MODEL.md).
+
+Operational metrics, collection mechanisms, alerts, incident response, and dashboard recommendations are documented in [Monitoring & Alerting Model](docs/MONITORING_ALERTING_MODEL.md).
+
 ### Backend Development
 
 ```bash

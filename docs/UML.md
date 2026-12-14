@@ -144,7 +144,7 @@ classDiagram
     direction LR
 
     class User {
-        +UUID id
+        +String id «UUID value»
         +String firstName
         +String lastName
         +String email «unique»
@@ -154,16 +154,16 @@ classDiagram
     }
 
     class Category {
-        +UUID id
+        +String id «UUID value»
         +String name
         +String description [0..1]
-        +UUID createdById
+        +String createdById
         +DateTime createdAt
         +DateTime updatedAt
     }
 
     class Event {
-        +UUID id
+        +String id «UUID value»
         +String title
         +String description
         +DateTime startDate
@@ -171,16 +171,16 @@ classDiagram
         +String location
         +Float latitude [0..1]
         +Float longitude [0..1]
-        +UUID createdById
-        +UUID categoryId [0..1]
+        +String createdById
+        +String categoryId [0..1]
         +DateTime createdAt
         +DateTime updatedAt
     }
 
     class Attendance {
-        +UUID id
-        +UUID userId
-        +UUID eventId
+        +String id «UUID value»
+        +String userId
+        +String eventId
         +DateTime createdAt
         +DateTime updatedAt
     }
@@ -191,6 +191,8 @@ classDiagram
     Event "1" *-- "0..*" Attendance : has ▶
     Category "0..1" o-- "0..*" Event : groups ▶
 ```
+
+Identifiers and foreign-key fields are represented as strings; IDs contain UUID-format values and map to PostgreSQL `TEXT` in the physical schema.
 
 Composition (`*--`) marks cascade delete; aggregation (`o--`) marks `onDelete: Restrict` (a category cannot be removed
 while events reference it).
@@ -368,7 +370,7 @@ sequenceDiagram
     end
 ```
 
-### 5.2 Authenticated request with transparent token refresh (FR-AUTH-3, FR-AUTH-4)
+### 5.2 Authenticated request and current 401 refresh behavior (FR-AUTH-3, FR-AUTH-4)
 
 ```mermaid
 sequenceDiagram
@@ -387,9 +389,14 @@ sequenceDiagram
         AS-->>G: user
         G->>C: request with req.user
         C-->>FE: 200 data
-    else token expired / no user
-        TS-->>FE: 4xx
-        Note over FE: on 401 and not yet retried
+    else expired or invalid access token
+        TS-->>AS: BadRequestException("Invalid token")
+        AS-->>G: propagate 400
+        G-->>FE: 400 Invalid token
+        Note over FE: JWT verification errors map to 400; Axios refresh interceptor only handles 401, so no refresh occurs
+    else bearer token is missing
+        G-->>FE: 401 Unauthorized
+        Note over FE: Axios refresh interceptor handles 401 once
         FE->>AS: POST /auth/refresh {refreshToken}
         AS->>TS: verifyTokenByType(refresh, REFRESH)
         TS-->>AS: payload
@@ -511,6 +518,7 @@ stateDiagram-v2
     Authenticated --> Refreshing : API call 401
     Refreshing --> Authenticated : refresh 200, retry request
     Refreshing --> Anonymous : refresh fails, tokens cleared
+    Authenticated --> Authenticated : expired/invalid access JWT returns 400; no refresh
 
     Authenticated --> Anonymous : logout (clearAll)
     Authenticated --> Anonymous : delete account
@@ -521,12 +529,12 @@ stateDiagram-v2
 
 ## 8. Entity-Relationship Diagram
 
-Physical schema as defined in `backend/prisma/schema.prisma`.
+Physical schema as defined in `backend/prisma/schema.prisma`. Prisma identifiers are `String` values generated in UUID format and stored as PostgreSQL `TEXT`, not as native PostgreSQL `UUID` columns.
 
 ```mermaid
 erDiagram
     users {
-        uuid id PK
+        string id PK "UUID value; PostgreSQL TEXT"
         string first_name
         string last_name
         string email UK
@@ -535,15 +543,15 @@ erDiagram
         timestamp updated_at
     }
     categories {
-        uuid id PK
+        string id PK "UUID value; PostgreSQL TEXT"
         string name
         string description "nullable"
-        uuid created_by_id FK "indexed"
+        string created_by_id FK "indexed"
         timestamp created_at
         timestamp updated_at
     }
     events {
-        uuid id PK
+        string id PK "UUID value; PostgreSQL TEXT"
         string title
         string description
         timestamp start_date "indexed"
@@ -551,15 +559,15 @@ erDiagram
         string location
         float latitude "nullable"
         float longitude "nullable"
-        uuid created_by_id FK "indexed"
-        uuid category_id FK "nullable, indexed"
+        string created_by_id FK "indexed"
+        string category_id FK "nullable, indexed"
         timestamp created_at
         timestamp updated_at
     }
     Attendance {
-        uuid id PK
-        uuid userId FK
-        uuid eventId FK
+        string id PK "UUID value; PostgreSQL TEXT"
+        string userId FK
+        string eventId FK
         timestamp created_at
         timestamp updated_at
     }

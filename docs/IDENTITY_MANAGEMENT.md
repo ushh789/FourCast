@@ -165,7 +165,7 @@ sequenceDiagram
 | Client storage | `localStorage`                                    | `localStorage`                                     |
 | Server storage | None (stateless)                                  | None (stateless)                                   |
 
-### 5.2 Refresh flow
+### 5.2 Refresh behavior and access-token expiry gap
 
 ```mermaid
 sequenceDiagram
@@ -173,20 +173,25 @@ sequenceDiagram
     participant AX as Axios interceptor
     participant API as API
     AX->>API: request with expired access token
-    API-->>AX: 401
-    AX->>AX: _retry = true
-    AX->>API: POST /auth/refresh {refreshToken}
-    alt refresh valid and user exists
-        API-->>AX: 200 {accessToken}
-        AX->>AX: store new access token
-        AX->>API: retry original request
-    else refresh invalid / expired
-        API-->>AX: 4xx
-        AX->>AX: tokenStorage.clearAll() → user signed out
+    API-->>AX: 400 Invalid token
+    Note over AX: Axios interceptor only handles 401; expiry does not start refresh and stored tokens remain
+    opt Request has no access token but refresh token exists
+        AX->>API: protected request without bearer token
+        API-->>AX: 401 Unauthorized
+        AX->>AX: _retry = true
+        AX->>API: POST /auth/refresh {refreshToken}
+        alt refresh valid and user exists
+            API-->>AX: 200 {accessToken}
+            AX->>AX: store new access token
+            AX->>API: retry original request
+        else refresh invalid / expired
+            API-->>AX: 4xx
+            AX->>AX: tokenStorage.clearAll() → user signed out
+        end
     end
 ```
 
-The refresh token itself is **not rotated**: the same refresh token is reused until it expires.
+`TokenService` maps JWT signature, expiry, and token-type verification failures to HTTP 400. The client response interceptor retries only HTTP 401, so an expired access token is not transparently refreshed in the current implementation. A missing access token can produce 401 and enter the refresh path. The refresh token itself is **not rotated**: the same refresh token is reused until it expires.
 
 ### 5.3 Logout
 
@@ -303,7 +308,7 @@ flowchart LR
 | IDM-3  | Password-based login with non-enumerating error                         | Implemented (FR-AUTH-2)   |
 | IDM-4  | Passwords stored only as bcrypt hashes, never returned or logged        | Implemented (NFR-1)       |
 | IDM-5  | Typed, expiring access and refresh JWTs                                 | Implemented (NFR-2)       |
-| IDM-6  | Transparent access-token refresh in the client                          | Implemented (FR-AUTH-3)   |
+| IDM-6  | Transparent access-token refresh in the client                          | **Partial** — interceptor handles 401, but expired JWT verification returns 400 (G-8) |
 | IDM-7  | All non-auth endpoints require a valid access token of an existing user | Implemented (FR-AUTH-4)   |
 | IDM-8  | Profile self-service and account deletion with cascade                  | Implemented (FR-USER-1/2) |
 | IDM-9  | Swagger protected with basic auth                                       | Implemented (FR-OPS-1)    |
