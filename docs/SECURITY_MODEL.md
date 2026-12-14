@@ -89,7 +89,7 @@ sequenceDiagram
     else Access JWT is expired or invalid
         API->>JWT: Verify signature, expiry, token type
         JWT-->>API: BadRequestException
-        API-->>FE: HTTP 400 Invalid token; client does not refresh
+        API-->>FE: HTTP 400 Invalid token, client does not refresh
     end
 ```
 
