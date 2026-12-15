@@ -8,6 +8,9 @@ export const ROUTES = {
 
   DASHBOARD: {
     HOME: '/dashboard',
+    ADMIN: '/dashboard/admin',
+    CALENDAR: '/dashboard/calendar',
+    MAP: '/dashboard/map',
     
     EVENTS: {
       LIST: '/dashboard',

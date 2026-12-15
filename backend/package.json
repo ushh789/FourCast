@@ -20,6 +20,7 @@
     "db:studio": "prisma studio",
     "prisma:db:push": "prisma db push --preview-feature",
     "db:seed": "prisma db seed",
+    "db:seed:demo": "ts-node prisma/seed-demo.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

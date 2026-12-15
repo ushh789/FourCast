@@ -21,6 +21,9 @@ export const envSchema = Joi.object({
   REFRESH_TOKEN_EXPIRE: Joi.string().required(),
   JWT_SECRET_KEY: Joi.string().required(),
 
+  // ADMIN (comma-separated list of emails that always have admin access)
+  ADMIN_EMAILS: Joi.string().allow('').default(''),
+
   // REDIS
   REDIS_HOST: Joi.string().default('localhost'),
   REDIS_PORT: Joi.number().default(6379),

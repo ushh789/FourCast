@@ -86,7 +86,12 @@ describe('EventFilterBuilder', () => {
   describe('addSorting', () => {
     it('should add sorting', () => {
       const result = builder.addSorting('title', 'asc').buildOrderByClause();
-      expect(result).toEqual([{ createdAt: 'desc' }, { title: 'asc' }]);
+      expect(result).toEqual([{ title: 'asc' }, { createdAt: 'desc' }]);
+    });
+
+    it('should sort by the start date when sorting by "date"', () => {
+      const result = builder.addSorting('date', 'desc').buildOrderByClause();
+      expect(result).toEqual([{ startDate: 'desc' }, { createdAt: 'desc' }]);
     });
 
     it('should default to createdAt desc if not specified', () => {

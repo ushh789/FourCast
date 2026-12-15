@@ -71,6 +71,23 @@ export const eventService = {
     return response.data.data;
   },
 
+  uploadBanner: async (file: File): Promise<string> => {
+    const form = new FormData();
+    form.append("file", file);
+
+    const response = await apiClient.post<GlobalResponse<{ url: string }>>(
+      "/event/banner",
+      form,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
+
+    if (!response.data.data?.url) {
+      throw new Error("No banner URL in upload response");
+    }
+
+    return response.data.data.url;
+  },
+
   deleteEvent: async (id: string): Promise<void> => {
     await apiClient.delete(`/event/${id}`);
   },

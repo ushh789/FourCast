@@ -18,6 +18,7 @@ export interface Event {
   location: string;
   latitude: number | null;
   longitude: number | null;
+  bannerUrl: string | null;
   categoryId: string | null;
   createdById: string;
   createdAt: string;
@@ -49,6 +50,7 @@ export interface CreateEventDto {
   location: string;
   latitude?: number;
   longitude?: number;
+  bannerUrl?: string | null;
   categoryId?: string;
 }
 
@@ -60,6 +62,7 @@ export interface UpdateEventDto {
   location?: string;
   latitude?: number;
   longitude?: number;
+  bannerUrl?: string | null;
   categoryId?: string;
 }
 

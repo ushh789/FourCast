@@ -100,7 +100,10 @@ export class EventFilterBuilder {
     sortOrder: 'asc' | 'desc' = 'asc',
   ): this {
     if (sortBy) {
-      this.orderByClause.push({ [sortBy]: sortOrder });
+      // The public "date" option sorts by the event start; Event has no `date` column.
+      const field = sortBy === 'date' ? 'startDate' : sortBy;
+      // The requested sort takes priority; createdAt desc stays as the tie-breaker.
+      this.orderByClause.unshift({ [field]: sortOrder });
     }
     return this;
   }

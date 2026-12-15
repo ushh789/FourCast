@@ -14,8 +14,8 @@ import {
 import {
   CalendarToday,
   LocationOn,
-  ArrowBack,
   Description,
+  Groups,
   PersonAdd,
   PersonRemove,
 } from "@mui/icons-material";
@@ -103,51 +103,119 @@ export function EventDetail({
   const isProcessing = createAttendance.isPending || deleteAttendance.isPending;
 
   return (
-    <Box>
-      {onBack && (
-        <Button startIcon={<ArrowBack />} onClick={onBack} sx={{ mb: 3 }}>
-          Back to Events
-        </Button>
-      )}
+    <Box className="fade-up">
+      <EventHeader
+        id={event.id}
+        bannerUrl={event.bannerUrl}
+        title={event.title}
+        category={event.category}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onBack={onBack}
+        showActions={showActions}
+      />
 
-      <Card>
-        <CardContent sx={{ p: 4 }}>
-          <EventHeader
-            title={event.title}
-            category={event.category}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            showActions={showActions}
-          />
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 340px" },
+          gap: 3,
+          mt: 3,
+          alignItems: "start",
+        }}
+      >
+        {/* Main column */}
+        <Card>
+          <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+            <Stack spacing={4}>
+              <EventInfoSection icon={Description} title="About this event">
+                <Typography variant="body1" sx={{ whiteSpace: "pre-wrap" }}>
+                  {event.description}
+                </Typography>
+              </EventInfoSection>
 
-          <Divider sx={{ my: 3 }} />
+              <EventInfoSection icon={LocationOn} title="Location">
+                <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                  {event.location}
+                </Typography>
+                {event.latitude && event.longitude && (
+                  <EventMap
+                    latitude={event.latitude}
+                    longitude={event.longitude}
+                    title={event.title}
+                  />
+                )}
+              </EventInfoSection>
+            </Stack>
+          </CardContent>
+        </Card>
 
-          {/* Attendance section */}
-          <Box sx={{ mb: 3 }}>
-            {error && (
-              <Alert
-                severity="error"
-                sx={{ mb: 2 }}
-                onClose={() => setError(null)}
-              >
-                {error}
-              </Alert>
-            )}
-
-            <Stack direction="row" spacing={2} alignItems="center">
-              {attendancesLoading ? (
-                <CircularProgress size={24} />
-              ) : (
-                <>
-                  <Typography variant="body2" color="text.secondary">
-                    Members: {attendeesCount}
+        {/* Sidebar */}
+        <Stack spacing={3} sx={{ position: { md: "sticky" }, top: { md: 92 } }}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Stack spacing={3}>
+                <EventInfoSection icon={CalendarToday} title="Starts">
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {formatFullDateTime(event.startDate)}
                   </Typography>
+                </EventInfoSection>
+                <EventInfoSection icon={CalendarToday} title="Ends">
+                  <Typography sx={{ fontWeight: 600 }}>
+                    {formatFullDateTime(event.endDate)}
+                  </Typography>
+                </EventInfoSection>
+              </Stack>
+
+              <Divider sx={{ my: 3 }} />
+
+              {error && (
+                <Alert
+                  severity="error"
+                  sx={{ mb: 2 }}
+                  onClose={() => setError(null)}
+                >
+                  {error}
+                </Alert>
+              )}
+
+              {attendancesLoading ? (
+                <Box sx={{ display: "flex", justifyContent: "center" }}>
+                  <CircularProgress size={24} />
+                </Box>
+              ) : (
+                <Stack spacing={2}>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <Box
+                      sx={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: "14px",
+                        display: "grid",
+                        placeItems: "center",
+                        color: "secondary.main",
+                        backgroundColor: "rgba(236,72,153,.10)",
+                      }}
+                    >
+                      <Groups fontSize="small" />
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontWeight: 800, fontSize: "1.4rem", lineHeight: 1.1 }}>
+                        {attendeesCount}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {attendeesCount === 1 ? "person is going" : "people are going"}
+                      </Typography>
+                    </Box>
+                  </Stack>
 
                   {user &&
                     (isAttending ? (
                       <Button
+                        fullWidth
+                        size="large"
                         variant="outlined"
-                        color="secondary"
+                        color="error"
                         startIcon={
                           isProcessing ? (
                             <CircularProgress size={16} />
@@ -158,15 +226,17 @@ export function EventDetail({
                         onClick={handleLeaveEvent}
                         disabled={isProcessing}
                       >
-                        Unconnect
+                        Leave event
                       </Button>
                     ) : (
                       <Button
+                        fullWidth
+                        size="large"
                         variant="contained"
                         color="primary"
                         startIcon={
                           isProcessing ? (
-                            <CircularProgress size={16} />
+                            <CircularProgress size={16} color="inherit" />
                           ) : (
                             <PersonAdd />
                           )
@@ -174,55 +244,25 @@ export function EventDetail({
                         onClick={handleJoinEvent}
                         disabled={isProcessing}
                       >
-                        Connect
+                        Join event
                       </Button>
                     ))}
-                </>
+                </Stack>
               )}
-            </Stack>
-          </Box>
+            </CardContent>
+          </Card>
 
-          <Divider sx={{ my: 3 }} />
-
-          <Stack spacing={3}>
-            <EventInfoSection icon={CalendarToday} title="Date & Time">
-              <Typography variant="body1" fontWeight="medium">
-                Start: {formatFullDateTime(event.startDate)}
-              </Typography>
-              <Typography variant="body1" fontWeight="medium">
-                End: {formatFullDateTime(event.endDate)}
-              </Typography>
-            </EventInfoSection>
-
-            <EventInfoSection icon={LocationOn} title="Location">
-              <Typography variant="body1" fontWeight="medium">
-                {event.location}
-              </Typography>
-              {event.latitude && event.longitude && (
-                <EventMap
-                  latitude={event.latitude}
-                  longitude={event.longitude}
-                  title={event.title}
-                />
-              )}
-            </EventInfoSection>
-
-            <EventInfoSection icon={Description} title="Description">
-              <Typography variant="body1" sx={{ whiteSpace: "pre-wrap" }}>
-                {event.description}
-              </Typography>
-            </EventInfoSection>
-          </Stack>
-
-          <Divider sx={{ my: 3 }} />
-
-          <EventMetadata
-            createdAt={event.createdAt}
-            updatedAt={event.updatedAt}
-            createdBy={event.createdBy}
-          />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <EventMetadata
+                createdAt={event.createdAt}
+                updatedAt={event.updatedAt}
+                createdBy={event.createdBy}
+              />
+            </CardContent>
+          </Card>
+        </Stack>
+      </Box>
     </Box>
   );
 }

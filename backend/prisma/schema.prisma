@@ -15,12 +15,18 @@ datasource db {
 }
 
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 model User {
   id        String   @id @default(uuid())
   firstName String   @map("first_name")
   lastName  String   @map("last_name")
   email     String   @unique
   password  String?
+  role      UserRole @default(USER)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -60,6 +66,7 @@ model Event {
   location    String
   latitude    Float?
   longitude   Float?
+  bannerUrl   String?  @map("banner_url")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

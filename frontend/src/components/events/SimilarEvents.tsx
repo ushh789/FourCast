@@ -43,22 +43,24 @@ export function SimilarEvents({
 
   return (
     <Box>
-      <Typography variant="h5" gutterBottom fontWeight="bold" sx={{ mb: 3 }}>
+      <Typography variant="h4" sx={{ mb: 3 }}>
         Similar Events
       </Typography>
       <Box
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, 1fr)",
-            md: "repeat(3, 1fr)",
+            xs: "minmax(0, 1fr)",
+            sm: "repeat(2, minmax(0, 1fr))",
+            md: "repeat(3, minmax(0, 1fr))",
           },
           gap: 3,
         }}
       >
-        {events.map((event) => (
-          <EventCard key={event.id} event={event} onView={onViewEvent} />
+        {events.map((event, index) => (
+          <Box key={event.id} className="fade-up" sx={{ minWidth: 0, animationDelay: `${index * 70}ms` }}>
+            <EventCard event={event} onView={onViewEvent} />
+          </Box>
         ))}
       </Box>
     </Box>

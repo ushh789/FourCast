@@ -26,6 +26,7 @@ export function CreateEventPage() {
         location: data.location,
         latitude: data.latitude,
         longitude: data.longitude,
+        bannerUrl: data.bannerUrl || null,
         categoryId: data.categoryId,
       });
 
@@ -37,7 +38,7 @@ export function CreateEventPage() {
   };
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container maxWidth="md" disableGutters>
       {error && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>
           {error}

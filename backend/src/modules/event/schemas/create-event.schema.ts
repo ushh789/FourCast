@@ -37,6 +37,15 @@ export const createEventSchema = Joi.object({
     'number.min': 'Longitude must be between -180 and 180',
     'number.max': 'Longitude must be between -180 and 180',
   }),
+  bannerUrl: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .max(500)
+    .optional()
+    .allow(null, '')
+    .messages({
+      'string.uri': 'Banner must be a valid http(s) URL',
+      'string.max': 'Banner URL must not exceed 500 characters',
+    }),
   categoryId: Joi.string()
     .uuid({ version: 'uuidv4' })
     .optional()

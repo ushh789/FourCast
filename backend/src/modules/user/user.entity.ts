@@ -1,5 +1,5 @@
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
-import { User } from '../../../generated/prisma';
+import { User, UserRole } from '../../../generated/prisma';
 
 export class UserEntity implements User {
   @ApiProperty({ description: 'User identifier', format: 'uuid' })
@@ -17,6 +17,13 @@ export class UserEntity implements User {
     example: 'john.doe@example.com',
   })
   email: string;
+
+  @ApiProperty({
+    description: 'User role',
+    enum: ['USER', 'ADMIN'],
+    example: 'USER',
+  })
+  role: UserRole;
 
   // Password hash is never exposed in the API docs
   @ApiHideProperty()

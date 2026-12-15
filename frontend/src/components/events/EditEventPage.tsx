@@ -33,6 +33,7 @@ export function EditEventPage({ eventId }: EditEventPageProps) {
           location: data.location,
           latitude: data.latitude,
           longitude: data.longitude,
+        bannerUrl: data.bannerUrl || null,
           categoryId: data.categoryId,
         },
       });
@@ -50,7 +51,7 @@ export function EditEventPage({ eventId }: EditEventPageProps) {
 
   if (isLoading) {
     return (
-      <Container maxWidth="md" sx={{ py: 4 }}>
+      <Container maxWidth="md" disableGutters>
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress size={60} />
         </Box>
@@ -60,7 +61,7 @@ export function EditEventPage({ eventId }: EditEventPageProps) {
 
   if (loadError || !event) {
     return (
-      <Container maxWidth="md" sx={{ py: 4 }}>
+      <Container maxWidth="md" disableGutters>
         <Alert severity="error">
           Failed to load event. The event may not exist or you don&apos;t have permission to edit it.
         </Alert>
@@ -69,7 +70,7 @@ export function EditEventPage({ eventId }: EditEventPageProps) {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container maxWidth="md" disableGutters>
       {updateError && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setUpdateError(null)}>
           {updateError}
