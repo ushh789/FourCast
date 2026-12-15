@@ -1,11 +1,10 @@
 'use client';
 
-import { ThemeProvider } from '@mui/material/styles';
-import { CssBaseline } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { theme } from '../styles/theme';
+import { ColorModeProvider } from '../context/ColorModeContext';
 import { AuthProvider } from '../context/AuthContext';
 import { GoogleMapsProvider } from '../context/GoogleMapsContex';
+import { inter } from '../styles/fonts';
 import '../styles/globals.css';
 import { useState } from 'react';
 
@@ -28,22 +27,21 @@ export default function RootLayout({
   }));
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <title>Event Management System</title>
+        <title>FourCast — Event Management</title>
         <meta name="description" content="Create, manage, and discover events" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body>
+      <body className={inter.variable}>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider theme={theme}>
-            <CssBaseline />
+          <ColorModeProvider>
             <GoogleMapsProvider>
               <AuthProvider>
                 {children}
               </AuthProvider>
             </GoogleMapsProvider>
-          </ThemeProvider>
+          </ColorModeProvider>
         </QueryClientProvider>
       </body>
     </html>

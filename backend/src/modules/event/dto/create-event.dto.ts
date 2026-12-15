@@ -59,6 +59,14 @@ export class CreateEventDto {
   })
   longitude?: number;
 
+  @ApiProperty({
+    description: 'URL of the event banner image',
+    required: false,
+    nullable: true,
+    maxLength: 500,
+  })
+  bannerUrl?: string | null;
+
   // Set by the server from the authenticated user
   @ApiHideProperty()
   createdById: string;

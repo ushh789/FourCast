@@ -5,6 +5,7 @@ import {
   DialogContentText,
   DialogActions,
   Button,
+  Box,
   CircularProgress,
 } from '@mui/material';
 import { Warning } from '@mui/icons-material';
@@ -43,9 +44,23 @@ export function ConfirmationDialog({
       maxWidth="sm"
       fullWidth
     >
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {severity === 'warning' && <Warning color="warning" />}
-        {severity === 'error' && <Warning color="error" />}
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        {severity !== 'info' && (
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '12px',
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              color: severity === 'error' ? 'error.main' : 'warning.main',
+              backgroundColor: severity === 'error' ? 'rgba(239,68,68,.10)' : 'rgba(245,158,11,.12)',
+            }}
+          >
+            <Warning fontSize="small" />
+          </Box>
+        )}
         {title}
       </DialogTitle>
       <DialogContent>
@@ -60,7 +75,7 @@ export function ConfirmationDialog({
           color={severity === 'error' ? 'error' : 'primary'}
           variant="contained"
           disabled={isLoading}
-          startIcon={isLoading && <CircularProgress size={16} />}
+          startIcon={isLoading && <CircularProgress size={16} color="inherit" />}
         >
           {confirmText}
         </Button>

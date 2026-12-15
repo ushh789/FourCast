@@ -41,9 +41,9 @@ export function EventList({
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, 1fr)",
-            md: "repeat(3, 1fr)",
+            xs: "minmax(0, 1fr)",
+            sm: "repeat(2, minmax(0, 1fr))",
+            md: "repeat(3, minmax(0, 1fr))",
           },
           gap: 3,
         }}
@@ -51,9 +51,9 @@ export function EventList({
         {[...Array(6)].map((_, index) => (
           <Skeleton
             key={index}
-            variant="rectangular"
-            height={300}
-            sx={{ borderRadius: 2 }}
+            variant="rounded"
+            height={340}
+            sx={{ borderRadius: '20px' }}
           />
         ))}
       </Box>
@@ -69,17 +69,34 @@ export function EventList({
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            py: 8,
+            textAlign: "center",
+            py: 10,
+            borderRadius: "24px",
+            border: "2px dashed",
+            borderColor: "divider",
+            backgroundColor: "action.hover",
           }}
         >
-          <EventOutlined
-            sx={{ fontSize: 64, color: "text.secondary", mb: 2 }}
-          />
-          <Typography variant="h6" color="text.secondary" gutterBottom>
+          <Box
+            sx={{
+              width: 96,
+              height: 96,
+              borderRadius: '28px',
+              display: 'grid',
+              placeItems: 'center',
+              mb: 3,
+              color: '#fff',
+              backgroundImage: 'linear-gradient(135deg, #6366f1 0%, #d946ef 100%)',
+              boxShadow: '0 20px 40px -16px rgba(99,102,241,.7)',
+            }}
+          >
+            <EventOutlined sx={{ fontSize: 48 }} />
+          </Box>
+          <Typography variant="h4" gutterBottom>
             No events found
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Try adjusting your filters or create a new event
+          <Typography color="text.secondary">
+            Try adjusting your filters or create a new event.
           </Typography>
         </Box>
 
@@ -107,21 +124,26 @@ export function EventList({
         sx={{
           display: "grid",
           gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(2, 1fr)",
-            md: "repeat(3, 1fr)",
+            xs: "minmax(0, 1fr)",
+            sm: "repeat(2, minmax(0, 1fr))",
+            md: "repeat(3, minmax(0, 1fr))",
           },
           gap: 3,
         }}
       >
-        {events.map((event) => (
-          <EventCard
+        {events.map((event, index) => (
+          <Box
             key={event.id}
-            event={event}
-            onView={onViewEvent}
-            onEdit={onEditEvent}
-            onDelete={onDeleteEvent}
-          />
+            className="fade-up"
+            sx={{ minWidth: 0, animationDelay: `${Math.min(index, 11) * 60}ms` }}
+          >
+            <EventCard
+              event={event}
+              onView={onViewEvent}
+              onEdit={onEditEvent}
+              onDelete={onDeleteEvent}
+            />
+          </Box>
         ))}
       </Box>
 

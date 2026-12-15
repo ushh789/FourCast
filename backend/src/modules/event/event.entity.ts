@@ -56,6 +56,13 @@ export class EventEntity implements Event {
   longitude: number | null;
 
   @ApiProperty({
+    description: 'URL of the event banner image',
+    type: String,
+    nullable: true,
+  })
+  bannerUrl: string | null;
+
+  @ApiProperty({
     description: 'Identifier of the event category',
     type: String,
     format: 'uuid',

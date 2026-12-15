@@ -16,7 +16,7 @@ export function EventMap({ latitude, longitude, title }: EventMapProps) {
 
   return (
     <MapWrapper>
-      <Paper elevation={2} sx={{ mt: 2, overflow: "hidden", borderRadius: 2 }}>
+      <Paper variant="outlined" sx={{ mt: 2, overflow: "hidden", borderRadius: "18px" }}>
         <GoogleMap
           mapContainerStyle={{
             width: "100%",

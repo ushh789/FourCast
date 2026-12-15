@@ -128,9 +128,9 @@ export function RegisterForm() {
       </Button>
 
       <Box sx={{ marginTop: 2, textAlign: 'center' }}>
-        <Typography variant="body2" color="textSecondary">
+        <Typography variant="body2" color="text.secondary">
           Already have an account?{' '}
-          <Link href="/auth/login" style={{ color: '#1976d2', textDecoration: 'none' }}>
+          <Link href="/auth/login" style={{ color: "#5b5bf0", fontWeight: 600, textDecoration: "none" }}>
             Sign in
           </Link>
         </Typography>

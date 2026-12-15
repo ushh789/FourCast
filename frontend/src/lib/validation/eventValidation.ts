@@ -29,6 +29,7 @@ export const eventFormSchema = z.object({
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   categoryId: z.string().optional(),
+  bannerUrl: z.string().max(500, 'Banner URL is too long').optional(),
 }).refine(
   (data) => data.endDate >= data.startDate,
   {

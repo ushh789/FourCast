@@ -48,7 +48,7 @@ export function EventDetailPage({ eventId }: EventDetailPageProps) {
 
   if (isLoading) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="lg" disableGutters>
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
           <CircularProgress size={60} />
         </Box>
@@ -58,7 +58,7 @@ export function EventDetailPage({ eventId }: EventDetailPageProps) {
 
   if (error || !event) {
     return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="lg" disableGutters>
         <Alert severity="error">
           Failed to load event details. The event may not exist or you don&apos;t have permission to view it.
         </Alert>
@@ -67,7 +67,7 @@ export function EventDetailPage({ eventId }: EventDetailPageProps) {
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
+    <Container maxWidth="lg" disableGutters>
       {deleteError && (
         <Alert severity="error" sx={{ mb: 3 }} onClose={() => setDeleteError(null)}>
           {deleteError}

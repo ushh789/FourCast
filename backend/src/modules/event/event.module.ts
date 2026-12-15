@@ -7,13 +7,16 @@ import { AttendanceModule } from '../attendance/attendance.module';
 import { CategoryModule } from '../category/category.module';
 import { CategorySimilarityStrategy } from './recommendation/strategies/category-similarity.strategy';
 import { LocationSimilarityStrategy } from './recommendation/strategies/location-similarity.strategy';
+import { BannerController } from './banner.controller';
+import { BannerService } from './banner.service';
 import { TimeSimilarityStrategy } from './recommendation/strategies/time-similarity.strategy';
 
 @Module({
   imports: [forwardRef(() => AttendanceModule), CategoryModule],
-  controllers: [EventController],
+  controllers: [EventController, BannerController],
   providers: [
     EventService,
+    BannerService,
     EventRepository,
     EventRecommendationService,
     CategorySimilarityStrategy,

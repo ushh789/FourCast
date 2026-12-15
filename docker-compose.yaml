@@ -76,6 +76,8 @@ services:
         condition: service_healthy
     networks:
       - app-network
+    volumes:
+      - uploads_data:/app/public/uploads
     command: npm run start:prod
     restart: unless-stopped
 
@@ -104,3 +106,4 @@ networks:
 volumes:
   pg_data:
   redis_data:
+  uploads_data:

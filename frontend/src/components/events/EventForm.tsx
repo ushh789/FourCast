@@ -3,13 +3,14 @@
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Box, Button, Paper, Typography, CircularProgress, Stack } from '@mui/material';
-import { Save as SaveIcon, Cancel as CancelIcon } from '@mui/icons-material';
+import { CheckRounded as SaveIcon } from '@mui/icons-material';
 import { eventFormSchema, EventFormData } from '../../lib/validation/eventValidation';
 import { LocationPicker } from '../maps/LocationPicker';
 import { FormField } from '../forms/FormField';
 import { CategorySelector } from '../category/CategorySelector';
 import { DateTimeField } from '../forms/DateTimeField';
 import { FormSection } from '../common/FormSection';
+import { BannerPicker } from './BannerPicker';
 import { Event } from '../../types';
 
 interface EventFormProps {
@@ -42,6 +43,7 @@ export function EventForm({
       latitude: defaultValues?.latitude || undefined,
       longitude: defaultValues?.longitude || undefined,
       categoryId: defaultValues?.categoryId || undefined,
+      bannerUrl: defaultValues?.bannerUrl || '',
     },
   });
 
@@ -50,14 +52,21 @@ export function EventForm({
   const longitude = useWatch({ control, name: 'longitude', defaultValue: undefined });
 
   return (
-    <Paper sx={{ p: 3 }}>
-      <Typography variant="h5" gutterBottom>
-        {mode === 'create' ? 'Create New Event' : 'Edit Event'}
-      </Typography>
+    <Paper className="fade-up" sx={{ p: { xs: 3, md: 5 }, borderRadius: '28px' }}>
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h2" component="h1" sx={{ fontSize: '2rem', mb: 0.5 }}>
+          {mode === 'create' ? 'Create a new event' : 'Edit event'}
+        </Typography>
+        <Typography color="text.secondary">
+          {mode === 'create'
+            ? 'Fill in the details below to publish your event.'
+            : 'Update the details of your event.'}
+        </Typography>
+      </Box>
 
       <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack spacing={3}>
-          <FormSection title="Basic Information">
+        <Stack spacing={4}>
+          <FormSection title="Basic information" step={1}>
             <Stack spacing={2}>
               <FormField
                 name="title"
@@ -90,7 +99,17 @@ export function EventForm({
             </Stack>
           </FormSection>
 
-          <FormSection title="Schedule" showDivider>
+          <FormSection title="Banner" subtitle="A great cover makes your event stand out." step={2}>
+            <Controller
+              name="bannerUrl"
+              control={control}
+              render={({ field }) => (
+                <BannerPicker value={field.value} onChange={field.onChange} />
+              )}
+            />
+          </FormSection>
+
+          <FormSection title="Schedule" step={3}>
             <Stack spacing={2}>
               <DateTimeField
                 name="startDate"
@@ -108,7 +127,7 @@ export function EventForm({
             </Stack>
           </FormSection>
 
-          <FormSection title="Location" showDivider>
+          <FormSection title="Location" step={4}>
             <Controller
               name="location"
               control={control}
@@ -129,11 +148,11 @@ export function EventForm({
             />
           </FormSection>
 
-          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', pt: 2 }}>
+          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', pt: 1 }}>
             {onCancel && (
               <Button
                 variant="outlined"
-                startIcon={<CancelIcon />}
+                size="large"
                 onClick={onCancel}
                 disabled={isSubmitting}
               >
@@ -143,7 +162,8 @@ export function EventForm({
             <Button
               type="submit"
               variant="contained"
-              startIcon={isSubmitting ? <CircularProgress size={16} /> : <SaveIcon />}
+              size="large"
+              startIcon={isSubmitting ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
               disabled={isSubmitting}
             >
               {mode === 'create' ? 'Create Event' : 'Save Changes'}

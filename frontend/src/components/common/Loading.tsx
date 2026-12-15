@@ -25,7 +25,7 @@ export function Loading({
     >
       <CircularProgress size={size} />
       {message && (
-        <Typography variant="body2" color="textSecondary">
+        <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
           {message}
         </Typography>
       )}
@@ -44,7 +44,8 @@ export function Loading({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backgroundColor: 'rgba(246, 247, 251, 0.85)',
+          backdropFilter: 'blur(8px)',
           zIndex: 9999,
         }}
       >

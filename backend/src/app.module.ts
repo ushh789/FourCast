@@ -14,6 +14,7 @@ import { TokenModule } from './modules/token/token.module';
 import { DatabaseModule } from './modules/database/database.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { CacheModule } from './modules/cache/cache.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { EventRecommendationModule } from './modules/event/recommendation/event-recommendation.module';
 
 @Module({
@@ -33,6 +34,7 @@ import { EventRecommendationModule } from './modules/event/recommendation/event-
     AuthModule,
     TokenModule,
     AttendanceModule,
+    AdminModule,
   ],
   providers: [
     // <----INTERCEPTOR---->

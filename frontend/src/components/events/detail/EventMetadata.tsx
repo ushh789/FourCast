@@ -3,8 +3,7 @@
  * Displays creation/update timestamps and creator information
  */
 
-import { Paper, Stack, Box, Typography, Avatar } from '@mui/material';
-import { Person } from '@mui/icons-material';
+import { Stack, Box, Typography, Avatar } from '@mui/material';
 import { UserProfile } from '../../../types';
 import { formatFullDateTime } from '../../../lib/utils/dateFormatter';
 
@@ -19,39 +18,46 @@ export function EventMetadata({
   updatedAt,
   createdBy,
 }: EventMetadataProps) {
+  const initials = createdBy
+    ? `${createdBy.firstName?.[0] ?? ''}${createdBy.lastName?.[0] ?? ''}`.toUpperCase()
+    : '';
+
   return (
     <Box>
       {createdBy && (
-        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-          <Stack direction="row" spacing={2} alignItems="center">
-            <Avatar sx={{ bgcolor: 'primary.main' }}>
-              <Person />
-            </Avatar>
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary">
-                Created by
-              </Typography>
-              <Typography variant="body1" fontWeight="medium">
-                {createdBy.firstName} {createdBy.lastName}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {createdBy.email}
-              </Typography>
-            </Box>
-          </Stack>
-        </Paper>
+        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
+          <Avatar
+            sx={{
+              width: 44,
+              height: 44,
+              fontWeight: 700,
+              backgroundImage: 'linear-gradient(135deg, #6366f1, #d946ef)',
+            }}
+          >
+            {initials}
+          </Avatar>
+          <Box minWidth={0}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              Organizer
+            </Typography>
+            <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+              {createdBy.firstName} {createdBy.lastName}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap display="block">
+              {createdBy.email}
+            </Typography>
+          </Box>
+        </Stack>
       )}
 
-      {/* Timestamps */}
       <Box>
         <Typography variant="caption" color="text.secondary" display="block">
-          Created: {formatFullDateTime(createdAt)}
+          Created {formatFullDateTime(createdAt)}
         </Typography>
         <Typography variant="caption" color="text.secondary" display="block">
-          Last updated: {formatFullDateTime(updatedAt)}
+          Updated {formatFullDateTime(updatedAt)}
         </Typography>
       </Box>
     </Box>
   );
 }
-
