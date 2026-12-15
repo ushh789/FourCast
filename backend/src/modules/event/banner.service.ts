@@ -23,7 +23,8 @@ const SIGNATURES: { ext: string; test: (b: Buffer) => boolean }[] = [
   },
   {
     ext: 'jpg',
-    test: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+    test: (b) =>
+      b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   },
   {
     ext: 'gif',
@@ -67,9 +68,10 @@ export class BannerService {
     const fileName = `${randomUUID()}.${detected.ext}`;
     await writeFile(join(this.uploadDir, fileName), file.buffer);
 
-    const baseUrl = (
-      this.configService.get<string>('BASE_URL') ?? ''
-    ).replace(/\/+$/, '');
+    const baseUrl = (this.configService.get<string>('BASE_URL') ?? '').replace(
+      /\/+$/,
+      '',
+    );
     return { url: `${baseUrl}/public/uploads/${fileName}` };
   }
 }

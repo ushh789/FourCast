@@ -60,7 +60,11 @@ export class AdminController {
   @ResponseMessage('Users retrieved successfully')
   getUsers(
     @Query(new ValidationPipe(usersQuerySchema))
-    query: { search?: string; pageNumber: number; pageSize: number },
+    query: {
+      search?: string;
+      pageNumber: number;
+      pageSize: number;
+    },
   ) {
     return this.adminService.findUsers(query);
   }

@@ -127,15 +127,21 @@ export class AdminService {
       }))
       .sort((a, b) => b.count - a.count);
 
-    const monthCounts = new Map(monthRows.map((r) => [r.month, Number(r.count)]));
+    const monthCounts = new Map(
+      monthRows.map((r) => [r.month, Number(r.count)]),
+    );
     const eventsByMonth: { month: string; count: number }[] = [];
     for (let i = -MONTHS_BACK; i <= MONTHS_FORWARD; i++) {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
+      const d = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1),
+      );
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       eventsByMonth.push({ month: key, count: monthCounts.get(key) ?? 0 });
     }
 
-    const signupCounts = new Map(signupRows.map((r) => [r.day, Number(r.count)]));
+    const signupCounts = new Map(
+      signupRows.map((r) => [r.day, Number(r.count)]),
+    );
     const signupsByDay: { day: string; count: number }[] = [];
     for (let i = SIGNUP_DAYS - 1; i >= 0; i--) {
       const d = new Date(
