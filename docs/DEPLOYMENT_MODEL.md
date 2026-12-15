@@ -23,10 +23,10 @@ flowchart TB
     Repo[GitHub Repository] --> CI[GitHub Actions: Ubuntu runners]
     Secrets[GitHub Secrets: DB URL and deploy hooks] -.-> CI
     subgraph Cloud[Render - Frankfurt]
-        FE[ems-frontend: Docker / Node 22 / Next.js]
-        BE[ems-backend: Docker / Node 22 / NestJS]
-        PG[(ems-db: Managed PostgreSQL 17)]
-        RD[(ems-redis: Key Value / Redis, allkeys-lru)]
+        FE[fourcast-frontend: Docker / Node 22 / Next.js]
+        BE[fourcast-backend: Docker / Node 22 / NestJS]
+        PG[(fourcast-db: Managed PostgreSQL 17)]
+        RD[(fourcast-redis: Key Value / Redis, allkeys-lru)]
     end
     Browser -->|HTTPS| FE
     Browser -->|HTTPS REST / JSON| BE
@@ -61,10 +61,10 @@ DNS, CDN, load balancer, object storage, queue, worker, and monitoring are inten
 
 | Resource | Type / purpose | Environment and configuration | Dependencies / network | Security considerations | Scaling characteristics |
 |---|---|---|---|---|---|
-| `ems-frontend` | Render Docker web service hosting Next.js. | Frankfurt, `free`; `frontend/Dockerfile`, Node 22 Alpine; port 3000; auto deploy off; `NEXT_PUBLIC_API_URL` and Maps key configured externally. | Public web endpoint; calls backend and Google Maps. | `NEXT_PUBLIC_*` values are browser-visible; Maps key needs origin/API restrictions; production API URL should use HTTPS. | Replica count, CPU/memory and autoscaling are unspecified. |
-| `ems-backend` | Render Docker web service hosting NestJS REST API. | Frankfurt, `free`; `backend/Dockerfile`, Node 22 Alpine; `PORT=3000`; production env; DB/Redis bindings, generated JWT secret; auto deploy off. | PostgreSQL, Redis, configuration and Render ingress. | High-impact DB/JWT/Swagger credentials; CORS is currently wildcard with credentials enabled; HTTPS relies on Render TLS per SRS. | No replica or autoscaling policy declared. |
-| `ems-db` | Managed PostgreSQL 17, source of truth for user/event/category/attendance data. | Render Frankfurt, `free`; backend receives connection string from service binding. | Backend Prisma and CI migration job; CI uses external URL secret. | Backup, encryption-at-rest, network allow list and HA settings are provider-level and absent from Blueprint. | Replicas, storage/connection limits and HA are unspecified. |
-| `ems-redis` | Render Key Value/Redis cache for recommendation results. | Frankfurt, `free`; `allkeys-lru`; backend receives host/port. | Backend CacheModule. | Blueprint allow list is `0.0.0.0/0`; verify auth/TLS and restrict ingress to backend/private network. | Evicts by LRU under memory pressure; capacity/replicas unspecified. |
+| `fourcast-frontend` | Render Docker web service hosting Next.js. | Frankfurt, `free`; `frontend/Dockerfile`, Node 22 Alpine; port 3000; auto deploy off; `NEXT_PUBLIC_API_URL` and Maps key configured externally. | Public web endpoint; calls backend and Google Maps. | `NEXT_PUBLIC_*` values are browser-visible; Maps key needs origin/API restrictions; production API URL should use HTTPS. | Replica count, CPU/memory and autoscaling are unspecified. |
+| `fourcast-backend` | Render Docker web service hosting NestJS REST API. | Frankfurt, `free`; `backend/Dockerfile`, Node 22 Alpine; `PORT=3000`; production env; DB/Redis bindings, generated JWT secret; auto deploy off. | PostgreSQL, Redis, configuration and Render ingress. | High-impact DB/JWT/Swagger credentials; CORS is currently wildcard with credentials enabled; HTTPS relies on Render TLS per SRS. | No replica or autoscaling policy declared. |
+| `fourcast-db` | Managed PostgreSQL 17, source of truth for user/event/category/attendance data. | Render Frankfurt, `free`; backend receives connection string from service binding. | Backend Prisma and CI migration job; CI uses external URL secret. | Backup, encryption-at-rest, network allow list and HA settings are provider-level and absent from Blueprint. | Replicas, storage/connection limits and HA are unspecified. |
+| `fourcast-redis` | Render Key Value/Redis cache for recommendation results. | Frankfurt, `free`; `allkeys-lru`; backend receives host/port. | Backend CacheModule. | Blueprint allow list is `0.0.0.0/0`; verify auth/TLS and restrict ingress to backend/private network. | Evicts by LRU under memory pressure; capacity/replicas unspecified. |
 | Local `db` | Developer PostgreSQL service. | Compose `postgres:17`; host port default 5432; `pg_data`; `pg_isready` healthcheck. | `.env`, bridge network. | Example credentials are development-only; host port is published. | Single local container; no HA. |
 | Local `redis` | Developer Redis cache. | Compose `redis:7-alpine`; host port default 6379; `redis_data`; `redis-cli ping` healthcheck. | Bridge network. | No auth/TLS configured in Compose; avoid untrusted network exposure. | Single local container. |
 | Local migrator | One-shot Prisma migration container. | Backend builder image; `npx prisma migrate deploy`; waits for healthy DB. | Local PostgreSQL and DB credentials. | Uses environment credentials; should not bake secrets into image. | One-shot job. |

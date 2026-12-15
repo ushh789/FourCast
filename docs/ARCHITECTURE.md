@@ -186,10 +186,10 @@ flowchart TB
     GitHub --> FrontendCI
 
     subgraph Render["Render — Frankfurt"]
-        Frontend["ems-frontend<br/>Next.js container"]
-        Backend["ems-backend<br/>NestJS container"]
-        Database[("ems-db<br/>PostgreSQL 17")]
-        Cache[("ems-redis<br/>Redis")]
+        Frontend["fourcast-frontend<br/>Next.js container"]
+        Backend["fourcast-backend<br/>NestJS container"]
+        Database[("fourcast-db<br/>PostgreSQL 17")]
+        Cache[("fourcast-redis<br/>Redis")]
 
         Backend --> Database
         Backend --> Cache

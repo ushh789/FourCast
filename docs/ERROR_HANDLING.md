@@ -8,8 +8,8 @@
 | **Prepared by** | FourCast                                                                         |
 | **Date**        | 2026-10-27                                                                       |
 | **Status**      | Describes the system as implemented on branch `main`; planned codes are marked   |
-| **Base URL**    | `https://ems-backend-8b3e.onrender.com/api/v1`                                   |
-| **Swagger UI**  | [https://ems-backend-8b3e.onrender.com/api/docs#/](https://ems-backend-8b3e.onrender.com/api/docs#/) |
+| **Base URL**    | `https://fourcast-backend.onrender.com/api/v1`                                   |
+| **Swagger UI**  | [https://fourcast-backend.onrender.com/api/docs#/](https://fourcast-backend.onrender.com/api/docs#/) |
 | **OpenAPI**     | `backend/generated/openapi/swagger.json` (generated, see [section 7.1](#71-generating-swaggerjson)) |
 
 Related documents in this folder:
@@ -268,7 +268,7 @@ Content-Type: application/json
 ## 5. Endpoint Examples
 
 Ten endpoints with requests, the exact error responses and what the client must do. `$TOKEN` is a
-valid access token from `/auth/login`; `$BASE` is `https://ems-backend-8b3e.onrender.com/api/v1`.
+valid access token from `/auth/login`; `$BASE` is `https://fourcast-backend.onrender.com/api/v1`.
 
 | #  | Endpoint                         | Errors shown                         |
 |----|----------------------------------|--------------------------------------|
@@ -937,7 +937,7 @@ async function api<T>(path: string, init: RequestInit = {}, retried = false): Pr
 ## 7. OpenAPI / Swagger Documentation
 
 Errors are documented in
-[Swagger UI](https://ems-backend-8b3e.onrender.com/api/docs#/) by the decorators in
+[Swagger UI](https://fourcast-backend.onrender.com/api/docs#/) by the decorators in
 `src/decorators/api-response.decorator.ts`. All of them reference the same `GlobalResponse`
 schema, so the error envelope looks the same for every endpoint.
 
