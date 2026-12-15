@@ -17,6 +17,10 @@ concurrency:
   # Never cancel main runs: a new push must not interrupt a running migration
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Playwright (dev dependency of artillery) has no browser build for the newest runner image
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
 defaults:
   run:
     working-directory: backend

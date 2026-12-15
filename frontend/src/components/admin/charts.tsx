@@ -72,12 +72,11 @@ export function BarChart({
 
 export function Donut({ data }: { data: { name: string; count: number }[] }) {
   const total = data.reduce((s, d) => s + d.count, 0) || 1;
-  let acc = 0;
   const stops = data
     .map((d, i) => {
-      const from = (acc / total) * 100;
-      acc += d.count;
-      const to = (acc / total) * 100;
+      const before = data.slice(0, i).reduce((s, x) => s + x.count, 0);
+      const from = (before / total) * 100;
+      const to = ((before + d.count) / total) * 100;
       return `${CHART_COLORS[i % CHART_COLORS.length]} ${from}% ${to}%`;
     })
     .join(', ');
