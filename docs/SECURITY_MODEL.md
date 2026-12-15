@@ -28,9 +28,68 @@ The system is a Next.js browser client communicating with a NestJS REST API. The
 5. **Repository/CI → production:** code changes, GitHub Actions permissions/secrets, migrations, and Render deploy hooks form a privileged release boundary.
 6. **Runtime → logs:** request metadata and debug details are emitted to application logs; those logs may contain identifiers or sensitive request material if redaction is incomplete.
 
-### 1.3 Component relationship and communication types
+### 1.3 Data flow diagram (DFD)
 
-The links below distinguish network communication from calls inside one process and local browser storage. “Async I/O” means the caller awaits a network operation; it does **not** mean the system uses a queue or background event stream. These IDs are reused in the STRIDE register and critical threat register so each risk points to its concrete path.
+The threat model follows the STRIDE-per-element method: the system is decomposed into a data flow diagram with **external entities (E)**, **processes (P)**, **data stores (D)** and **data flows**, grouped by **trust boundaries (TB)**. STRIDE is then applied to each element according to the applicability matrix in §3.1, and every threat is owned by exactly one element.
+
+```mermaid
+flowchart LR
+    E1(["E1 User"])
+    E3(["E3 GitHub Actions CI/CD"])
+
+    subgraph TB1["TB1 · User device / browser origin"]
+        P1["P1 Next.js client app<br/>React UI + Axios"]
+        D1[("D1 Browser localStorage<br/>access token, refresh token, user data")]
+    end
+
+    subgraph TB4["TB4 · Third party"]
+        E2(["E2 Google Maps JavaScript API"])
+    end
+
+    subgraph TB2["TB2 · API service (Render)"]
+        P2["P2 NestJS REST API<br/>validation, AuthGuard, services, TokenService"]
+        P3["P3 Swagger UI / OpenAPI JSON"]
+        D4[("D4 Runtime logs (stdout)")]
+        D5[("D5 Runtime secrets and config<br/>JWT_SECRET_KEY, DB URL")]
+    end
+
+    subgraph TB3["TB3 · Data tier"]
+        D2[("D2 PostgreSQL")]
+        D3[("D3 Redis cache")]
+    end
+
+    E1 <-->|"REL-01 input / screens"| P1
+    P1 <-->|"REL-03 read / write tokens"| D1
+    P1 <-->|"REL-02 HTTPS REST/JSON + Bearer JWT"| P2
+    P1 <-->|"REL-08 HTTPS script and API calls"| E2
+    E1 -->|"REL-11 GET docs"| P3
+    P2 <-->|"REL-05 Prisma / PostgreSQL protocol"| D2
+    P2 <-->|"REL-06 Redis commands"| D3
+    P2 -->|"REL-07 log lines"| D4
+    D5 -->|"REL-12 env read at start-up"| P2
+    E3 -->|"REL-09 prisma migrate deploy"| D2
+    E3 -->|"REL-10 HTTPS deploy hook"| P2
+```
+
+Calls between NestJS controllers, guards, services, `TokenService` and bcrypt (REL-04, REL-13) happen **inside process P2**. In a DFD they are not data flows, so they are not threat targets by themselves; they are shown only in the sequence diagrams below for traceability.
+
+| Element | Type | What it is | Trust boundary |
+|---|---|---|---|
+| E1 User | External entity | Person using the browser; untrusted input source. | Outside TB1 |
+| E2 Google Maps JavaScript API | External entity | Third-party script and service loaded by the browser. | TB4 |
+| E3 GitHub Actions CI/CD | External entity | Release automation holding migration and deploy secrets. | CI → production |
+| P1 Next.js client app | Process | React UI, Axios interceptors, token handling. | TB1 |
+| P2 NestJS REST API | Process | Auth, validation, authorization, business logic, recommendations. | TB2 |
+| P3 Swagger UI / OpenAPI | Process | API documentation endpoints. | TB2 |
+| D1 Browser localStorage | Data store | Access token, refresh token, user/session data readable by any script in the origin. | TB1 |
+| D2 PostgreSQL | Data store | Accounts, password hashes, events, categories, attendance. | TB3 |
+| D3 Redis | Data store | Recommendation cache. | TB3 |
+| D4 Runtime logs | Data store | stdout logs, may contain request metadata and in debug mode headers/bodies. | TB2 |
+| D5 Runtime secrets and config | Data store | Environment variables, JWT signing secret, DB URL. | TB2 |
+
+### 1.4 Data flows and communication types
+
+The flows below distinguish network communication from local browser storage and from calls inside one process. “Async I/O” means the caller awaits a network operation; it does **not** mean the system uses a queue or background event stream. REL-04 and REL-13 are in-process calls kept in the table for the sequence diagrams only. Flow IDs are used in the sequence diagrams; threats are assigned to DFD elements in §3.
 
 | Link ID | Source → destination | Relationship type and protocol/mechanism | Data or operation | Trust boundary and security relevance |
 |---|---|---|---|---|
@@ -48,7 +107,7 @@ The links below distinguish network communication from calls inside one process 
 | REL-12 | Render environment/configuration → API TokenService | Deployment-time secret provisioning followed by in-process environment/config reads; no runtime network call to a secret manager is shown. | Shared `JWT_SECRET_KEY` used to sign and verify access/refresh JWTs. | Deployment/runtime secret boundary; repository does not evidence managed-vault rotation or split keys. |
 | REL-13 | AuthService → bcrypt library | In-process password hashing/comparison; CPU work, no network transport. Calls are awaited. | Submitted password and stored bcrypt hash. | Within API process; repeated public auth requests can consume CPU because no rate limit was found. |
 
-### 1.4 Authentication, authorization, sensitive data
+### 1.5 Authentication, authorization, sensitive data
 
 **Authentication implemented:** bcrypt password hashing; login verifies hash using `bcrypt.compare`; JWT access and refresh tokens carry a `type` claim and expiry; `AuthGuard` verifies access token and loads the current user from PostgreSQL; refresh validates refresh token then issues a new access token. Render config sets access expiry to `1d` and refresh expiry to `7d`. Both token types use the same `JWT_SECRET_KEY`. Refresh tokens are not rotated or stored server-side.
 
@@ -71,16 +130,20 @@ The links below distinguish network communication from calls inside one process 
 - **Trust boundaries:** browser to public API; API to PostgreSQL; browser storage to same-origin scripts.
 - **External dependencies:** PostgreSQL, JWT signing secret, bcrypt runtime, browser storage/network.
 - **Attack surface:** credential brute force, token theft/replay, credential stuffing, account enumeration, malformed JWTs, refresh abuse, XSS access to localStorage, sensitive auth logging, weak/compromised secret.
-- **Relevant component links:** REL-01, REL-02, REL-03, REL-04, REL-05, REL-07, REL-12, REL-13. The specific risk-to-link mapping is in §3.
+- **Relevant component links:** REL-01, REL-02, REL-03, REL-04, REL-05, REL-07, REL-12, REL-13. Threats for this flow are listed per DFD element in §3.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
-    participant FE as Next.js browser client
+    participant FE as Next.js browser client (P1)
+    participant LS as Browser localStorage (D1)
     participant API as AuthController / ValidationPipe
-    participant AS as AuthService / UserService
-    participant DB as PostgreSQL
+    participant G as AuthGuard
+    participant C as Protected controller
+    participant AS as AuthService
+    participant US as UserService
+    participant DB as PostgreSQL (D2)
     participant JWT as TokenService
     U->>FE: REL-01 submit email and password
     FE->>API: REL-02 HTTPS REST/JSON login or register
@@ -93,7 +156,9 @@ sequenceDiagram
     JWT-->>AS: Token pair
     AS-->>API: REL-04 user without password + tokens
     API-->>FE: REL-02 JSON response
-    FE->>FE: REL-03 store tokens in localStorage
+    FE->>LS: REL-03 write access and refresh tokens
+    FE->>LS: REL-03 read access token
+    LS-->>FE: access token
     FE->>API: REL-02 protected request with Bearer access token
     API->>G: REL-04 run AuthGuard
     alt Access JWT is valid
@@ -107,6 +172,8 @@ sequenceDiagram
         C-->>FE: REL-02 authorized response
     else Bearer token is missing
         G-->>FE: REL-02 HTTP 401 Unauthorized
+        FE->>LS: REL-03 read refresh token
+        LS-->>FE: refresh token
         FE->>API: REL-02 POST /auth/refresh with refresh token
         API->>AS: REL-04 refreshToken method call
         AS->>JWT: REL-04 verify refresh token and type
@@ -117,6 +184,7 @@ sequenceDiagram
         AS->>JWT: REL-04 issue new token pair and return access token
         AS-->>API: REL-04 access-token result
         API-->>FE: REL-02 new access token or error
+        FE->>LS: REL-03 write new access token
         FE->>API: REL-02 retry original request once
     else Access JWT is expired or invalid
         G->>AS: REL-04 validateAccessToken
@@ -142,7 +210,8 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     actor U as Authenticated user
-    participant FE as Browser form / Axios
+    participant FE as Browser form / Axios (P1)
+    participant LS as Browser localStorage (D1)
     participant API as NestJS request pipeline
     participant G as AuthGuard
     participant AS as AuthService
@@ -154,6 +223,8 @@ sequenceDiagram
     participant R as Repository / Prisma
     participant DB as PostgreSQL
     U->>FE: REL-01 submit event or attendance mutation
+    FE->>LS: REL-03 read access token
+    LS-->>FE: access token
     FE->>API: REL-02 HTTPS REST request with Bearer access token
     API->>G: REL-04 execute guard before controller
     G->>AS: REL-04 validate access token
@@ -202,7 +273,8 @@ This flow is included because the API combines per-user data, a network cache, a
 sequenceDiagram
     autonumber
     actor U as User
-    participant FE as Browser
+    participant FE as Browser (P1)
+    participant LS as Browser localStorage (D1)
     participant API as NestJS request pipeline
     participant G as AuthGuard
     participant AS as AuthService
@@ -210,9 +282,11 @@ sequenceDiagram
     participant US as UserService
     participant C as RecommendationController
     participant CS as CacheService
-    participant R as Redis
+    participant R as Redis (D3)
     participant S as RecommendationService
-    participant DB as PostgreSQL via feature services
+    participant DB as PostgreSQL (D2) via feature services
+    FE->>LS: REL-03 read access token
+    LS-->>FE: access token
     FE->>API: REL-02 GET recommendations?eventId=X + Bearer JWT
     API->>G: REL-04 execute AuthGuard
     G->>AS: REL-04 validate access token
@@ -267,54 +341,100 @@ sequenceDiagram
     Docs-->>FE: Swagger UI or OpenAPI document response
 ```
 
+### SF-5 — Release pipeline (migration and deployment)
+
+- **Components:** maintainer, GitHub Actions, GitHub Secrets, production PostgreSQL, Render deploy hooks.
+- **Data transferred:** `RENDER_DATABASE_URL`, Prisma migration commands, deploy-hook URLs.
+- **Authentication:** possession of the secret database URL and secret deploy-hook URL; the workflow runs on push to `main` after lint, build, unit, integration and migration-check jobs succeed. No manual approval gate was identified.
+- **Authorization:** whoever can change workflow files or read repository secrets can reach production.
+- **Trust boundaries:** repository/CI to production database and hosting control plane.
+- **External dependencies:** GitHub Actions, third-party actions, Render.
+- **Attack surface:** leaked or over-scoped secrets, malicious or unpinned third-party action, workflow change by a compromised contributor account.
+- **Relevant component links:** REL-09, REL-10.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor M as Maintainer
+    participant GH as GitHub Actions (E3)
+    participant DB as PostgreSQL (D2)
+    participant RD as Render deploy hook
+    M->>GH: push to main
+    GH->>GH: lint, build, tests, migrations check
+    GH->>DB: REL-09 prisma migrate deploy using RENDER_DATABASE_URL
+    DB-->>GH: migration result
+    GH->>RD: REL-10 HTTPS POST deploy hook
+    RD-->>GH: deployment accepted
+```
+
 ## 3. STRIDE Threat Modeling
 
-Risk scoring is qualitative: likelihood and impact use Low/Medium/High; severity is the resulting business consequence. Existing controls are stated narrowly and do not imply full mitigation. Threats below are realistic from the checked implementation and configuration. Each row lists the `REL` edge or edges that form the attack path; follow those IDs in §1.3 to see the source, destination, mechanism, data, and trust boundary. Multiple IDs describe the end-to-end path or the specific exposed edge, not a claim that every edge is independently vulnerable.
+### 3.1 Method: STRIDE per element
 
-| Threat ID | Flow | Component | Component interaction link(s) | STRIDE | Threat description / attack vector | Preconditions | Potential impact | Likelihood | Severity | Risk rating | Existing controls |
+The model uses the Microsoft SDL approach: STRIDE is applied to DFD elements (§1.3), not to arbitrary pairs of components. Not every category applies to every element type:
+
+| Element type | S | T | R | I | D | E |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| External entity (E) | x |  | x |  |  |  |
+| Process (P) | x | x | x | x | x | x |
+| Data store (D) |  | x | x* | x | x |  |
+| Data flow (REL, crossing a boundary) |  | x |  | x | x |  |
+
+\* Repudiation applies to data stores that hold logs or audit data.
+
+Rules used in the register below: (1) every threat has **one owner element** in the `DFD element` column; (2) the same root cause is recorded once, and other elements that are affected are named in the description instead of repeating the threat; (3) a threat's STRIDE category is the one that applies to its owner element, and a follow-on effect is written as “enables …”.
+
+### 3.2 Threat register
+
+Risk scoring is qualitative: likelihood and impact use Low/Medium/High; severity is the resulting business consequence. Existing controls are stated narrowly and do not imply full mitigation. Threats below are realistic from the checked implementation and configuration.
+
+| Threat ID | Flow | Component | DFD element (single owner) | STRIDE | Threat description / attack vector | Preconditions | Potential impact | Likelihood | Severity | Risk rating | Existing controls |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S01 | SF-1 | Browser storage / Axios | REL-02, REL-03 | Spoofing | Stolen refresh/access token is replayed as the victim. XSS, compromised browser extension, or local device access can read localStorage. | Attacker obtains token before expiry. | Account impersonation and access to protected data/actions. | Medium | High | High | JWT signature, expiry, token-type check, user reloaded from DB; no revocation/rotation. |
-| S02 | SF-1 | AuthController / AuthService | REL-01, REL-02, REL-13 | Spoofing | Automated credential stuffing or brute-force login guesses passwords. | Public login endpoint reachable; no rate limiter identified. | Account takeover and service load. | High | High | Critical | bcrypt verification and generic “Invalid credentials”; no auth throttling identified. |
-| S03 | SF-1 | TokenService / Render environment | REL-12 | Spoofing | Disclosure of the shared JWT signing secret allows forged access and refresh tokens. | Attacker obtains access to runtime configuration, or secret is exposed by a deployment/configuration mistake. | Broad impersonation until secret rotation/expiry. | Low/Medium | Critical | High | Secret is required from environment and generated in the Render Blueprint; no split key, key rotation or managed vault is evidenced. |
-| S04 | SF-1 | AuthController / UserService | REL-02, REL-04, REL-05 | Information Disclosure | Registration or login behavior reveals whether an email exists. | Attacker can call public auth endpoints and compare responses/timing. | Account enumeration and targeted attacks. | Medium | Medium | Medium | Login uses generic invalid-credentials message; registration returns conflict for existing email. |
-| S05 | SF-1 | HTTP logger | REL-02, REL-07 | Information Disclosure | Debug logs expose Authorization headers, refresh tokens, cookies, or response bodies. | `NODE_ENV=debug` and logs are accessible; sanitizer only replaces body fields named password/token. | Session takeover or PII exposure. | Medium | High | High | Body sanitizer redacts exact `password` and `token` keys; headers and response body are logged at debug without equivalent redaction. |
-| S06 | SF-1 | API / auth endpoints | REL-01, REL-02, REL-05, REL-13 | Denial of Service | Unbounded login/register/refresh attempts consume bcrypt, DB, and API resources. | Public endpoint accessible; no rate limiter identified. | Degraded authentication/API availability and increased cost. | High | Medium/High | High | Input schemas and bcrypt; no throttling/captcha/abuse control evidenced. |
-| S07 | SF-1 | TokenService | REL-02, REL-04, REL-12 | Elevation of Privilege | Token confusion or error handling accepts an unintended token type or treats malformed tokens inconsistently. | Token verification/type checks misconfigured or future code bypasses `AuthGuard`. | Unauthorized protected operation. | Low | High | Medium | JWT type claim is checked; current invalid token/type errors map to BadRequest rather than consistent 401. |
-| S08 | SF-2 | Event/Category controllers and services | REL-02, REL-04, REL-05 | Elevation of Privilege | IDOR/BOLA: any authenticated user updates/deletes another user's event/category because ownership is not checked. | Attacker has any valid account and knows/guesses resource ID. | Unauthorized content modification/deletion. | High | High | Critical | AuthGuard; create event uses token user. Existing identity docs confirm mutation ownership checks are absent. |
-| S09 | SF-2 | AttendanceController/Service | REL-02, REL-04, REL-05 | Elevation of Privilege | Authenticated user submits another `userId` and creates or edits attendance for that account. | Authenticated user can send chosen user/event IDs; IDs pass format/existence checks. | Forged attendance and recommendation/history pollution. | High | High | Critical | AuthGuard and existence checks; self-only ownership is absent. |
-| S10 | SF-2 | Attendance table/service | REL-02, REL-04, REL-05 | Tampering | Duplicate attendance registrations are inserted and distort counts/recommendations. | Repeat POST or concurrent requests; no unique `(userId,eventId)` DB constraint. | Incorrect participant lists, inflated history, inconsistent recommendations. | High | Medium | High | FKs and request validation only; no idempotency/unique constraint. |
-| S11 | SF-2 | Validation / EventService | REL-01, REL-02, REL-04, REL-05 | Tampering | Malformed or boundary values alter event state or bypass business expectations. | Validation gap, mass assignment, or future field/schema drift. | Invalid event dates/coordinates or unauthorized field updates. | Medium | Medium | Medium | Joi schemas/UUID validation and event date/coordinate rules; no general schema-to-entity allowlist assessment performed. |
-| S12 | SF-2 | Prisma/PostgreSQL | REL-02, REL-05 | Tampering | SQL injection via crafted search/filter values. | Unsafe raw SQL is introduced or ORM use is bypassed. | Data disclosure/modification. | Low | High | Medium | Current repository access uses Prisma delegate queries, which parameterize values; no raw SQL usage found in reviewed paths. |
-| S13 | SF-2 | API responses / React UI | REL-01, REL-02, REL-03, REL-08 | Information Disclosure | Stored/reflected XSS exposes localStorage tokens or user data. | Attacker can store executable content and a UI renders it unsafely, or vulnerable dependency exists. | Session takeover and data exfiltration. | Medium | High | High | React's default escaping and input validation; no explicit CSP found. Verify sinks; no XSS test evidence reviewed. |
-| S14 | SF-1/SF-2 | CORS / browser API | REL-02 | Information Disclosure (conditional) | Wildcard origin combined with credential support is a CORS misconfiguration. Browsers reject credentialed responses with `Access-Control-Allow-Origin: *`; current bearer tokens are not ambient browser credentials, so direct cross-origin access is not established by this configuration alone. | Browser makes a cross-origin request; impact would increase if cookie authentication or origin reflection is introduced. | Current effect may be failed legitimate cross-origin requests; future unsafe credential exposure if the session model changes. | Medium | Low/Medium | Medium | `main.ts` sets `origin: '*'` and `credentials: true`; protected APIs require a bearer token from localStorage. Verify deployed browser behavior and allowed origins. |
-| S15 | SF-2 | API/Attendance/DB | REL-02, REL-04, REL-05, REL-07 | Repudiation | No durable audit trail identifies who changed/deleted resources. | Authenticated user performs mutation; logs omit stable actor/action/resource audit records. | Disputes and incident investigation are difficult. | Medium | Medium | Medium | HTTP logs include method/URL/IP/user-agent; no structured domain audit log identified. |
-| S16 | SF-3 | Render Redis | REL-06 | Information Disclosure / Tampering | Broad Redis network allow list exposes cache to unauthorized access or interference if no additional network/auth controls exist. | Redis endpoint reachable and no compensating ACL/network restriction. | Read/poison/flush cache, degrade recommendations, potentially expose derived data. | Medium | High | High | Render declaration has `0.0.0.0/0`; actual provider TLS/auth/private-network controls were not confirmed. |
-| S17 | SF-3 | RecommendationController/CacheService | REL-02, REL-05, REL-06 | Denial of Service | Redis outage or cache stampede overwhelms recommendation path and PostgreSQL. | Redis unavailable or hot key expires with concurrent requests. | Recommendation failures; DB load amplification. | Medium | Medium/High | High | Cache-aside + TTL; no cache-error fallback, single-flight, or concurrency bound. |
-| S18 | SF-3 | Recommendation cache | REL-04, REL-06 | Information Disclosure | Incorrect cache-key scoping returns one user's personalized recommendations to another. | Key omits/incorrectly computes user ID, or cache serialization/key construction regresses. | User preference/activity disclosure. | Low | Medium | Low/Medium | Current key includes eventId and authenticated userId; no explicit authorization is applied to cached values after retrieval. |
-| S19 | SF-3 | Event/Attendance data | REL-04, REL-05, REL-06 | Tampering | Stale cached recommendation results remain after source records change. | Event/attendance mutation succeeds without related key invalidation. | Misleading recommendation output; integrity perception degraded. | High | Low/Medium | Medium | TTL/LRU eviction only; no mutation invalidation evidence. |
-| S20 | SF-1/SF-2 | User endpoints | REL-02, REL-04, REL-05 | Elevation of Privilege | Any authenticated user can change/delete resources beyond their ownership due to absent RBAC/ownership policy. | Valid account; route is protected only by AuthGuard. | Unauthorized edits/deletes and account/business data damage. | High | High | Critical | AuthGuard and token subject loading; no roles model; ownership gaps documented. |
-| S21 | SF-1 | Frontend / session | REL-02, REL-03 | Tampering | CSRF-like cross-site request behavior if cookie auth is added without CSRF defense; current bearer tokens are attached by JS. | Future migration to cookies or browser sends ambient credentials. | Unauthorized state-changing requests. | Low currently | High if session model changes | Low currently / High future | Current auth uses explicit bearer header from localStorage, reducing classic ambient-cookie CSRF; CORS wildcard and credentials setting still require review. No CSRF token mechanism found. |
-| S22 | SF-4 | Swagger/OpenAPI routes | REL-11 | Information Disclosure | Basic Auth middleware is mounted at `/api-docs` and `/api-docs/json`, while the Swagger UI and JSON document are registered under `/api/docs` and `/api/docs/json`; the configured middleware paths do not match the registered documentation paths. | Documentation routes are publicly reachable in the deployed service and no provider-level access control compensates. | API schemas and endpoint metadata may be exposed, aiding reconnaissance; the API's data authorization is not bypassed by documentation exposure alone. | High if public routes are reachable | Low/Medium | Medium | Basic Auth credentials are configured, but source path mismatch means protection of the actual routes is not evidenced. Verify mounted runtime paths. |
+| S01 | SF-1 | Browser localStorage (token storage) | D1 localStorage | Information Disclosure (enables Spoofing) | Stolen refresh/access token is replayed as the victim. XSS, compromised browser extension, or local device access can read localStorage. | Attacker obtains token before expiry. | Account impersonation and access to protected data/actions. | Medium | High | High | JWT signature, expiry, token-type check, user reloaded from DB; no revocation/rotation. |
+| S02 | SF-1 | AuthController / AuthService | P2 REST API | Spoofing | Automated credential stuffing or brute-force login guesses passwords. | Public login endpoint reachable; no rate limiter identified. | Account takeover and service load. | High | High | Critical | bcrypt verification and generic “Invalid credentials”; no auth throttling identified. |
+| S03 | SF-1 | Render environment (JWT_SECRET_KEY) | D5 Secrets/config | Information Disclosure (enables Spoofing) | Disclosure of the shared JWT signing secret allows forged access and refresh tokens. | Attacker obtains access to runtime configuration, or secret is exposed by a deployment/configuration mistake. | Broad impersonation until secret rotation/expiry. | Low/Medium | Critical | High | Secret is required from environment and generated in the Render Blueprint; no split key, key rotation or managed vault is evidenced. |
+| S04 | SF-1 | AuthController / UserService | P2 REST API | Information Disclosure | Registration or login behavior reveals whether an email exists. | Attacker can call public auth endpoints and compare responses/timing. | Account enumeration and targeted attacks. | Medium | Medium | Medium | Login uses generic invalid-credentials message; registration returns conflict for existing email. |
+| S05 | SF-1 | HTTP logger | D4 Logs | Information Disclosure | Debug logs expose Authorization headers, refresh tokens, cookies, or response bodies. | `NODE_ENV=debug` and logs are accessible; sanitizer only replaces body fields named password/token. | Session takeover or PII exposure. | Medium | High | High | Body sanitizer redacts exact `password` and `token` keys; headers and response body are logged at debug without equivalent redaction. |
+| S06 | SF-1 | API / auth endpoints | P2 REST API | Denial of Service | Unbounded login/register/refresh attempts consume bcrypt, DB, and API resources. | Public endpoint accessible; no rate limiter identified. | Degraded authentication/API availability and increased cost. | High | Medium/High | High | Input schemas and bcrypt; no throttling/captcha/abuse control evidenced. |
+| S07 | SF-1 | TokenService | P2 REST API | Elevation of Privilege | Token confusion or error handling accepts an unintended token type or treats malformed tokens inconsistently. | Token verification/type checks misconfigured or future code bypasses `AuthGuard`. | Unauthorized protected operation. | Low | High | Medium | JWT type claim is checked; current invalid token/type errors map to BadRequest rather than consistent 401. |
+| S08 | SF-2 | Event/Category controllers and services | P2 REST API | Elevation of Privilege | IDOR/BOLA: any authenticated user updates/deletes another user's event/category because ownership is not checked and there is no role/RBAC policy to restrict mutations. | Attacker has any valid account and knows/guesses resource ID. | Unauthorized content modification/deletion. | High | High | Critical | AuthGuard; create event uses token user. Existing identity docs confirm mutation ownership checks are absent. |
+| S09 | SF-2 | AttendanceController/Service | P2 REST API | Elevation of Privilege | Authenticated user submits another `userId` and creates or edits attendance for that account. | Authenticated user can send chosen user/event IDs; IDs pass format/existence checks. | Forged attendance and recommendation/history pollution. | High | High | Critical | AuthGuard and existence checks; self-only ownership is absent. |
+| S10 | SF-2 | Attendance table/service | D2 PostgreSQL | Tampering | Duplicate attendance registrations are inserted and distort counts/recommendations. | Repeat POST or concurrent requests; no unique `(userId,eventId)` DB constraint. | Incorrect participant lists, inflated history, inconsistent recommendations. | High | Medium | High | FKs and request validation only; no idempotency/unique constraint. |
+| S11 | SF-2 | Validation / EventService | P2 REST API | Tampering | Malformed or boundary values alter event state or bypass business expectations. | Validation gap, mass assignment, or future field/schema drift. | Invalid event dates/coordinates or unauthorized field updates. | Medium | Medium | Medium | Joi schemas/UUID validation and event date/coordinate rules; no general schema-to-entity allowlist assessment performed. |
+| S12 | SF-2 | Prisma/PostgreSQL | P2 REST API | Tampering | SQL injection via crafted search/filter values. | Unsafe raw SQL is introduced or ORM use is bypassed. | Data disclosure/modification. | Low | High | Medium | Current repository access uses Prisma delegate queries, which parameterize values; no raw SQL usage found in reviewed paths. |
+| S13 | SF-2 | React UI / Next.js client | P1 Client app | Information Disclosure | Stored/reflected XSS exposes localStorage tokens or user data. | Attacker can store executable content and a UI renders it unsafely, or vulnerable dependency exists. | Session takeover and data exfiltration. | Medium | High | High | React's default escaping and input validation; no explicit CSP found. Verify sinks; no XSS test evidence reviewed. |
+| S14 | SF-1/SF-2 | CORS / browser API | REL-02 Browser↔API (flow) | Information Disclosure (conditional) | Wildcard origin combined with credential support is a CORS misconfiguration. Browsers reject credentialed responses with `Access-Control-Allow-Origin: *`; current bearer tokens are not ambient browser credentials, so direct cross-origin access is not established by this configuration alone. | Browser makes a cross-origin request; impact would increase if cookie authentication or origin reflection is introduced. | Current effect may be failed legitimate cross-origin requests; future unsafe credential exposure if the session model changes. | Medium | Low/Medium | Medium | `main.ts` sets `origin: '*'` and `credentials: true`; protected APIs require a bearer token from localStorage. Verify deployed browser behavior and allowed origins. |
+| S15 | SF-2 | API/Attendance/DB | P2 REST API | Repudiation | No durable audit trail identifies who changed/deleted resources. | Authenticated user performs mutation; logs omit stable actor/action/resource audit records. | Disputes and incident investigation are difficult. | Medium | Medium | Medium | HTTP logs include method/URL/IP/user-agent; no structured domain audit log identified. |
+| S16 | SF-3 | Render Redis | D3 Redis | Information Disclosure / Tampering | Broad Redis network allow list exposes cache to unauthorized access or interference if no additional network/auth controls exist. | Redis endpoint reachable and no compensating ACL/network restriction. | Read/poison/flush cache, degrade recommendations, potentially expose derived data. | Medium | High | High | Render declaration has `0.0.0.0/0`; actual provider TLS/auth/private-network controls were not confirmed. |
+| S17 | SF-3 | CacheService / Redis | D3 Redis | Denial of Service | Redis outage or cache stampede overwhelms recommendation path and PostgreSQL. | Redis unavailable or hot key expires with concurrent requests. | Recommendation failures; DB load amplification. | Medium | Medium/High | High | Cache-aside + TTL; no cache-error fallback, single-flight, or concurrency bound. |
+| S18 | SF-3 | CacheService / Redis | D3 Redis | Information Disclosure | Incorrect cache-key scoping returns one user's personalized recommendations to another. | Key omits/incorrectly computes user ID, or cache serialization/key construction regresses. | User preference/activity disclosure. | Low | Medium | Low/Medium | Current key includes eventId and authenticated userId; no explicit authorization is applied to cached values after retrieval. |
+| S19 | SF-3 | CacheService / Redis | D3 Redis | Tampering | Stale cached recommendation results remain after source records change. | Event/attendance mutation succeeds without related key invalidation. | Misleading recommendation output; integrity perception degraded. | High | Low/Medium | Medium | TTL/LRU eviction only; no mutation invalidation evidence. |
+| S20 | SF-1 | Frontend / session | REL-02 Browser↔API (flow) | Tampering | CSRF-like cross-site request behavior if cookie auth is added without CSRF defense; current bearer tokens are attached by JS. | Future migration to cookies or browser sends ambient credentials. | Unauthorized state-changing requests. | Low currently | High if session model changes | Low currently / High future | Current auth uses explicit bearer header from localStorage, reducing classic ambient-cookie CSRF; CORS wildcard and credentials setting still require review. No CSRF token mechanism found. |
+| S21 | SF-4 | Swagger/OpenAPI routes | P3 Swagger/OpenAPI | Information Disclosure | Basic Auth middleware is mounted at `/api-docs` and `/api-docs/json`, while the Swagger UI and JSON document are registered under `/api/docs` and `/api/docs/json`; the configured middleware paths do not match the registered documentation paths. | Documentation routes are publicly reachable in the deployed service and no provider-level access control compensates. | API schemas and endpoint metadata may be exposed, aiding reconnaissance; the API's data authorization is not bypassed by documentation exposure alone. | High if public routes are reachable | Low/Medium | Medium | Basic Auth credentials are configured, but source path mismatch means protection of the actual routes is not evidenced. Verify mounted runtime paths. |
+| S22 | SF-5 | GitHub Actions workflows and secrets | E3 GitHub Actions CI/CD | Spoofing | A leaked deploy-hook URL or `RENDER_DATABASE_URL`, or a compromised/unpinned third-party action, lets an attacker trigger deployments or run migrations as the pipeline. | Attacker reads a secret, compromises a contributor account, or a referenced action changes. | Unauthorized deployment or schema change in production. | Low | High | Medium | Secrets stored in GitHub Secrets; migrate and deploy jobs run only on push to `main` after required jobs. No action SHA pinning, secret scanning or approval gate was identified. |
+| S23 | SF-2 | Google Maps script in the browser | E2 Google Maps JavaScript API | Spoofing | A compromised or substituted third-party script runs in the application origin and can read D1 localStorage tokens or alter the UI. The public Maps key can also be abused for quota consumption if unrestricted. | Provider or delivery path compromised, or no CSP/key restrictions in place. | Token theft, UI tampering, unexpected API cost. | Low | High | Medium | Script is loaded over HTTPS from the provider; no CSP, SRI or documented key restrictions identified. |
 
 ## 4. Critical Threat Register
 
 Ranking considers exploitability, data sensitivity, impact and likely business consequence. Criticality reflects the current application and academic project context, not a quantified CVSS score.
 
-| Rank | Threat ID | Component interaction link(s) | Threat | Likelihood | Impact / sensitivity | Exploitability | Business consequence | Priority |
+| Rank | Threat ID | DFD element | Threat | Likelihood | Impact / sensitivity | Exploitability | Business consequence | Priority |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | S08 | REL-02, REL-04, REL-05 | Cross-account event/category IDOR and unauthorized modification/deletion | High | High; user-generated business data | High for authenticated attacker | Data tampering/deletion; trust loss | Critical |
-| 2 | S09 | REL-02, REL-04, REL-05 | Attendance can be created/changed for another user | High | High; participation records | High | Fraudulent records and recommendation pollution | Critical |
-| 3 | S02 | REL-01, REL-02, REL-13 | No rate limiting on public authentication endpoints | High | High; account/session security | High, readily automatable | Account takeover and service abuse | Critical |
-| 4 | S01 | REL-02, REL-03 | JWTs in localStorage; no server revocation/rotation | Medium | High; bearer credentials | Medium; XSS/local access | Persistent account takeover until token expires | High |
-| 5 | S05 | REL-02, REL-07 | Debug logging can expose auth headers/response bodies | Medium | High; tokens/PII | Medium; requires debug/log access | Token compromise and privacy exposure | High |
-| 6 | S16 | REL-06 | Redis allow list is `0.0.0.0/0` | Medium | Medium/High; cache data/control | Medium if endpoint reachable | Cache compromise and service degradation | High |
-| 7 | S13 | REL-01, REL-02, REL-03, REL-08 | XSS could steal localStorage credentials | Medium | High | Medium; depends on unsafe content sink/dependency | Account compromise and data exfiltration | High |
-| 8 | S14 | REL-02 | Wildcard CORS and credentials configuration | Medium | Low/Medium currently; higher if cookies/origin reflection are introduced | Low with current localStorage bearer model | Cross-origin requests may fail; future session changes could create exposure | Medium |
-| 9 | S10 | REL-02, REL-04, REL-05 | Duplicate attendance due to missing uniqueness/idempotency | High | Medium | High | Data integrity and reporting/recommendation errors | High |
-| 10 | S03 | REL-12 | Single JWT secret is high-value compromise point | Low/Medium | Critical | Medium if secret leakage occurs | Broad token forgery | High |
-| 11 | S06 | REL-01, REL-02, REL-05, REL-13 | Auth endpoints can be abused for resource exhaustion | High | Medium/High | High | Availability degradation and cost increase | High |
-| 12 | S15 | REL-02, REL-04, REL-05, REL-07 | No durable domain audit trail | Medium | Medium | Low to exploit, high investigative effect | Cannot reliably attribute destructive actions | Medium/High |
-| 13 | S22 | REL-11 | Swagger/OpenAPI Basic Auth path mismatch | High if routes are public | Low/Medium; API metadata | Low; reconnaissance only | API endpoint structure may be easier to enumerate | Medium |
+| 1 | S08 | P2 REST API | Cross-account event/category IDOR and unauthorized modification/deletion | High | High; user-generated business data | High for authenticated attacker | Data tampering/deletion; trust loss | Critical |
+| 2 | S09 | P2 REST API | Attendance can be created/changed for another user | High | High; participation records | High | Fraudulent records and recommendation pollution | Critical |
+| 3 | S02 | P2 REST API | No rate limiting on public authentication endpoints | High | High; account/session security | High, readily automatable | Account takeover and service abuse | Critical |
+| 4 | S01 | D1 localStorage | JWTs in localStorage; no server revocation/rotation | Medium | High; bearer credentials | Medium; XSS/local access | Persistent account takeover until token expires | High |
+| 5 | S05 | D4 Logs | Debug logging can expose auth headers/response bodies | Medium | High; tokens/PII | Medium; requires debug/log access | Token compromise and privacy exposure | High |
+| 6 | S16 | D3 Redis | Redis allow list is `0.0.0.0/0` | Medium | Medium/High; cache data/control | Medium if endpoint reachable | Cache compromise and service degradation | High |
+| 7 | S13 | P1 Client app | XSS could steal localStorage credentials | Medium | High | Medium; depends on unsafe content sink/dependency | Account compromise and data exfiltration | High |
+| 8 | S14 | REL-02 Browser↔API (flow) | Wildcard CORS and credentials configuration | Medium | Low/Medium currently; higher if cookies/origin reflection are introduced | Low with current localStorage bearer model | Cross-origin requests may fail; future session changes could create exposure | Medium |
+| 9 | S10 | D2 PostgreSQL | Duplicate attendance due to missing uniqueness/idempotency | High | Medium | High | Data integrity and reporting/recommendation errors | High |
+| 10 | S03 | D5 Secrets/config | Single JWT secret is high-value compromise point | Low/Medium | Critical | Medium if secret leakage occurs | Broad token forgery | High |
+| 11 | S06 | P2 REST API | Auth endpoints can be abused for resource exhaustion | High | Medium/High | High | Availability degradation and cost increase | High |
+| 12 | S15 | P2 REST API | No durable domain audit trail | Medium | Medium | Low to exploit, high investigative effect | Cannot reliably attribute destructive actions | Medium/High |
+| 13 | S21 | P3 Swagger/OpenAPI | Swagger/OpenAPI Basic Auth path mismatch | High if routes are public | Low/Medium; API metadata | Low; reconnaissance only | API endpoint structure may be easier to enumerate | Medium |
+| 14 | S22 | E3 GitHub Actions CI/CD | Leaked deploy hook / DB secret or unpinned action controls production release | Low | High; production data and code | Medium | Unauthorized deployment or migration | Medium |
+| 15 | S23 | E2 Google Maps JavaScript API | Third-party script or unrestricted key in browser origin | Low | High; can read tokens in D1 | Low/Medium | Token theft, UI tampering, quota abuse | Medium |
 
 ## 5. Mitigation Plan
 
@@ -334,7 +454,9 @@ Existing controls are listed as context; the proposed work below is not implemen
 | S03 | JWT secret is required from environment and generated in Render Blueprint. | Separate access/refresh signing secrets; establish secret rotation procedure and key identifiers; restrict CI/production secret access and never log values. | TokenService, env schema, Render/GitHub configuration. | P1 | High: compartmentalizes compromise and supports rotation. | Tests for old/new key rotation windows; verify secret absence from repo/build/log output. | Any active signing key compromise remains serious until rotation. |
 | S06 | Joi schemas; bcrypt work factor; generic login error. | Apply throttling and request/body limits; monitor abuse; set resource budgets and consider signup verification if threat warrants. | Backend bootstrap/auth, ingress/provider settings, alerts. | P1 | Medium/High: limits request amplification. | Load/abuse tests, oversized body tests, verify normal use unaffected. | Layer-7 distributed attacks may require provider WAF/CDN controls. |
 | S15 | HTTP logs record method, URL, IP, user agent and status. | Add append-only domain audit events for sensitive mutations with actor ID, action, resource ID, timestamp, outcome; protect access and retention; never store tokens/secrets. | Audit module/storage, mutation services, operational runbooks. | P2 | Medium: improves accountability and incident response. | Verify audit event emitted for allowed action and denied action; confirm no secret fields. | Audit store can be tampered with by privileged operators unless independently protected. |
-| S22 | Swagger credentials are configured in environment, but middleware and registered route paths differ in source. | Mount Basic Auth on the exact Swagger UI and JSON routes (including any generated assets/spec paths), or disable public documentation outside development. Confirm the effective paths after global-prefix/versioning behavior. | `backend/src/configs/swagger.config.ts`, bootstrap, deployment config. | P1 | Medium: prevents unauthenticated API schema reconnaissance when docs are not intended to be public. | Request UI, JSON spec, and static Swagger assets without credentials; verify 401, then verify valid credentials permit access. | Public endpoint names may still be inferred from client code; this does not replace API authorization. |
+| S21 | Swagger credentials are configured in environment, but middleware and registered route paths differ in source. | Mount Basic Auth on the exact Swagger UI and JSON routes (including any generated assets/spec paths), or disable public documentation outside development. Confirm the effective paths after global-prefix/versioning behavior. | `backend/src/configs/swagger.config.ts`, bootstrap, deployment config. | P1 | Medium: prevents unauthenticated API schema reconnaissance when docs are not intended to be public. | Request UI, JSON spec, and static Swagger assets without credentials; verify 401, then verify valid credentials permit access. | Public endpoint names may still be inferred from client code; this does not replace API authorization. |
+| S22 | Secrets in GitHub Secrets; release jobs gated on required jobs and `main`. | Pin actions to commit SHAs; add required reviewers/environment protection for production jobs; give the migration credential least privilege; enable secret scanning; rotate hooks if exposure is suspected. | `.github/workflows/*.yml`, repository settings, Render settings. | P1 | Medium/High: narrows who and what can reach production. | Review workflow permissions; verify production job requires approval; confirm all actions use SHAs. | Compromise of a maintainer account with approval rights remains. |
+| S23 | Public key is not treated as secret; HTTPS script delivery. | Restrict the Maps key by HTTP referrer and API; add CSP limiting `script-src`/`connect-src` to required hosts; load via the official loader only; monitor quota. | `frontend/src/context/GoogleMapsContex.tsx`, Next.js headers, Google Cloud console. | P1 | Medium: limits script injection and key abuse. | Browser test that CSP blocks unlisted script hosts; verify key rejects other origins. | A compromise of the provider itself remains outside project control. |
 
 ## 6. Security Controls Assessment
 
